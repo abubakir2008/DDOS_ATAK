@@ -1,0 +1,9 @@
+@echo off
+chcp 65001 >nul
+cd /d %~dp0
+echo [1/3] Запуск PostgreSQL в Docker...
+docker compose up -d --wait db || exit /b 1
+echo [2/3] Проверка БД...
+docker compose run --rm app python app/main.py --check || exit /b 1
+echo [3/3] Запуск симулятора...
+docker compose run --rm app

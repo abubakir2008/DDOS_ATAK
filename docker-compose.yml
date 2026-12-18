@@ -1,0 +1,42 @@
+# Запуск всего проекта: PostgreSQL + Python-симулятор
+#   docker compose up -d --wait db     # поднять БД и дождаться healthcheck
+#   docker compose run --rm app        # запустить интерактивный симулятор
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ddos_sim_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sim_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ddos_sim}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  app:
+    build: .
+    container_name: ddos_sim_app
+    profiles: ["app"]          # не стартует с `up`, только через `run`
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-sim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sim_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ddos_sim}
+    stdin_open: true
+    tty: true
+
+volumes:
+  pgdata:
